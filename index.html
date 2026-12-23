@@ -55,12 +55,15 @@ button{border:0;border-radius:24px;padding:0 20px;background:var(--o);color:#141
 <input id="tq" placeholder="Teach: question"><input id="ta" placeholder="Her answer"><button id="teach">Teach MIRA</button>
 </div>
 <div id="bar"><button id="mic" aria-label="Speak">🎤</button><input id="in" placeholder="Talk to MIRA" aria-label="Message"><button id="go">Send</button></div>
+<script src="config.js"></script>
 <script>
 const $=id=>document.getElementById(id),face=$('face'),log=$('log'),input=$('in');
 let learned=[];
 try{learned=JSON.parse(localStorage.getItem('mira'))||[]}catch(e){}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const base=[
+[/\bdont like\b/,'Fair enough. What don’t you like about it?'],
+[/^i like\b/,'Nice! What do you like about it?'],
 [/whats up|wass?up|\bsup\b|whats good|hows everything|how is everything|how have you been|long time/,'All good on my side{n}. What’s up with you?'],
 [/how body|wetin dey|how market|how you dey|how far/,'I dey kampe{n}. How your side?'],
 [/\b(kedu|ututu oma|ndewo|nnoo)\b/,'Adị m mma, daalụ! (I’m fine, thanks!)'],
@@ -112,16 +115,33 @@ const base=[
 [/\b(hello|hi|hey|yo)\b/,'Hello{n}! I’m MIRA. How are you today?']];
 let person='';
 try{person=localStorage.getItem('miraName')||''}catch(e){}
-const words=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(/\s+/).filter(Boolean);
+const ADMIN=/admin/i.test(location.pathname);
+const URL_=window.SHEET_URL||'';
+const short={u:'you',r:'are',ur:'your',idk:'i dont know',iykyk:'if you know you know',hbu:'how about you',wbu:'what about you',hru:'how are you',wyd:'what are you doing',wya:'where are you',ngl:'not going to lie',tbh:'to be honest',imo:'in my opinion',omg:'oh my god',brb:'be right back',gtg:'got to go',ttyl:'talk to you later',smh:'shaking my head',idc:'i dont care',ikr:'i know right',nvm:'never mind',pls:'please',plz:'please',thx:'thanks',ty:'thank you',gm:'good morning',gn:'good night',btw:'by the way',rn:'right now',lmk:'let me know',hmu:'hit me up',fr:'for real',wdym:'what do you mean',ily:'i love you',np:'no problem'};
+const same=[[/\b(hate|dislike|detest|loathe|cant stand|do not like|not a fan of)\b/g,'dont like'],[/\b(adore|enjoy|love|am into)\b(?! you)/g,'like'],[/\b(unhappy|upset|depressed)\b/g,'sad'],[/\b(furious|annoyed|vexed|mad)\b/g,'angry'],[/\b(glad|excited|joyful)\b/g,'happy'],[/\b(exhausted|weary)\b/g,'tired']];
+function norm(s){
+  let n=s.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(x=>Object.hasOwn(short,x)?short[x]:x).join(' ');
+  for(const [re,to] of same)n=n.replace(re,to);
+  return n;
+}
+const words=s=>norm(s).split(' ').filter(Boolean);
+const post=d=>URL_?fetch(URL_,{method:'POST',body:JSON.stringify(d)}).then(r=>r.json()).catch(()=>({})):Promise.resolve({});
+let shared=[],code='';
+try{code=localStorage.getItem('miraCode')||''}catch(e){}
+if(URL_)fetch(URL_).then(r=>r.json()).then(d=>shared=d).catch(()=>{});
 function reply(t){
   const w=words(t);
   const m=t.match(/^\s*teach\s*:\s*(.+?)\s*=\s*(.+)$/i);
   if(m){
+    if(!ADMIN&&!code)return 'Only invited teachers can teach me.';
+    if(code)post({type:'teach',code,q:m[1],a:m[2]});
     learned.unshift([m[1].trim(),m[2].trim()]);
     try{localStorage.setItem('mira',JSON.stringify(learned))}catch(e){return 'Learned it, but I can’t save it on this phone.'}
     return 'Got it. I’ve learned that.';
   }
-  const s0=t.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const c=t.match(/^\s*code\s*:\s*(\S+)/i);
+  if(c){code=c[1];try{localStorage.setItem('miraCode',code)}catch(e){}return 'Code saved.'}
+  const s0=norm(t);
   const nm=t.match(/(?:my name is|call me)\s+([\p{L}-]+)/iu);
   if(nm){
     try{localStorage.setItem('miraName',nm[1])}catch(e){}
@@ -136,6 +156,8 @@ function reply(t){
     if(s>score&&s>=.6){best=a;score=s}
   }
   if(best)return best;
+  const hit=shared.find(([q])=>norm(q)===s0);
+  if(hit)return hit[1];
   const found=base.find(([p])=>p.test(s0));
   if(found)return (typeof found[1]==='function'?found[1]():found[1]).replace('{n}',person?', '+person:'');
   let top,near=.6;
@@ -144,6 +166,7 @@ function reply(t){
     if(s>near||(s===near&&!top)){top=a;near=s}
   }
   if(top)return top;
+  post({type:'unknown',q:t});
   return /\?\s*$|^(who|what|why|how|when|where|can|do|is|are)\b/i.test(t.trim())
     ?pick(['I’m not sure about that one yet.','Good question. I don’t have that answer yet.'])
     :pick(['I see. Tell me more.','Interesting{n}. Go on.','Okay, I’m listening.']).replace('{n}',person?', '+person:'');
@@ -188,11 +211,23 @@ $('voice').onclick=()=>{
   $('voice').textContent='Voice: '+(voice?'on':'off');
   if(!synth)add('This browser can’t speak. Try opening me in Chrome.');
   else if(!voice)synth.cancel();
+  if(!voice&&player)player.pause();
 };
 let pickV=0;
 try{pickV=+localStorage.getItem('miraVoice')||0}catch(e){}
 const british=()=>synth?synth.getVoices().filter(v=>/en[-_]GB/i.test(v.lang)):[];
 if(synth)synth.getVoices();
+let player;
+async function say(r){
+  if(!voice)return;
+  if(player)player.pause();
+  const d=await post({type:'tts',text:r});
+  if(!d.audio)return phoneSay(r);
+  player=new Audio('data:audio/mpeg;base64,'+d.audio);
+  player.onplay=()=>{clearTimeout(timer);face.className='talk'};
+  player.onended=()=>{face.className=''};
+  player.play().catch(()=>phoneSay(r));
+}
 $('next').onclick=()=>{
   const n=british().length;
   if(!n)return add('I can’t find a British voice list here. Install English (United Kingdom) in your phone’s text-to-speech settings.');
@@ -200,7 +235,7 @@ $('next').onclick=()=>{
   try{localStorage.setItem('miraVoice',pickV)}catch(e){}
   say('Hello, I am MIRA. Do you like this voice?');
 };
-function say(r){
+function phoneSay(r){
   if(!voice||!synth)return;
   synth.cancel();
   const u=new SpeechSynthesisUtterance(r.replace(/\p{Extended_Pictographic}/gu,''));
@@ -247,7 +282,8 @@ $('mic').onclick=()=>{
 };
 input.onkeydown=e=>{if(e.key==='Enter')send()};
 setInterval(()=>{if(!face.className){face.className='blink';setTimeout(()=>{if(face.className==='blink')face.className=''},150)}},3500);
-add('Hi, I’m MIRA. Say hello, or teach me: teach: what do I study = Electronic engineering');
+if(!ADMIN){for(const id of ['tq','ta','teach'])$(id).remove();$('file').parentElement.remove();}
+add('Hi, I’m MIRA. Say hello. Messages I can’t answer are saved so I can improve.');
 </script>
 </body>
 </html>
