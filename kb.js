@@ -1,0 +1,51 @@
+// MIRA's answers: [ways of asking, reply]. Edit freely.
+window.KB=[
+// INKO (public facts only)
+[/(who (founded|owns|created|started)|founder of|owner of|ceo of) inko/,'Emmanuel Odigwe is the founder of INKO.'],
+[/inko.*(service|offer|do for)|what (does|can) inko do|services/,'INKO works on design such as logos and thumbnails, plus video and websites.'],
+[/(contact|reach|email|whatsapp|message|hire|work with).*inko|inko.*(contact|email|whatsapp|number)/,'Reach INKO at officialinko.co@gmail.com or on WhatsApp: +2349016932572.'],
+[/inko.*(instagram|tiktok|twitter|telegram|social|handle)|(follow) inko/,'INKO: X @INKO_Co, Instagram @inko.co, TikTok @officialinko.co, Telegram t.me/INKOco.'],
+[/inko.*(website|site|portfolio|works?\b)|(see|show).*inko/,'See INKO’s work at inko-co.pages.dev.'],
+[/inko.*(slogan|tagline|motto)/,'“Your Vision, But Perfected.”'],
+[/(what is|whats|tell me about|meaning of|about|know) inko/,'INKO is a creative-technology company founded by Emmanuel Odigwe. It works on design, video and websites. Its tagline is “Your Vision, But Perfected.”'],
+[/(who is|whos|about|know) emm?anuel/,'Emmanuel Odigwe is a creative designer and the founder of INKO. He’s building me.'],
+[/^(im|i am|my name is) emm?anuel/,'Hi Emmanuel! Nice to see you.'],
+// about MIRA
+[/what are you$|what kind of (thing|bot)|are you an? (ai|bot)/,'I’m MIRA, a chat robot in training, made by INKO.'],
+[/(wish|want|expect).*(improve|learn|conversation)|improve anything/,'I want to understand more ways of speaking, answer more questions and reply faster.'],
+[/plans? (for )?(today|tonight)|what are you doing/,'Chatting and learning. What about you?'],
+[/speak japanese|japanese/,'Only a little: “Konnichiwa” means hello. I mostly speak English.'],
+[/what languages? (should|can) i|how languages|language.*learn/,'Pick one you’ll use. French is a good choice in West Africa; Chinese and Spanish are also widely spoken.'],
+[/say something/,['Did you know honey can stay good for years?','I’m glad you’re here. Ask me anything.']],
+[/nice knowing you/,'Nice knowing you too. Come back soon!'],
+[/will you marry|be my (wife|girlfriend|boyfriend|husband)/,'That’s sweet, but I’m a robot in training, so no wedding. I’m happy to chat though.'],
+[/(you look|you are|youre) .*(good|beautiful|pretty|cute|smart)|smartest ai/,['Thank you, that’s kind!','Aww, thanks. I’m still learning.']],
+// games
+[/truth/,'Truth: what’s one skill you want to learn this year?'],
+[/dare/,'Dare: greet someone you haven’t spoken to in a while.'],
+[/t or d|t n d/,'Truth or dare? Type one.'],
+[/what games? do you|play a game|lets play|riddle/,'I can play Truth or Dare, or a riddle: what has keys but opens no locks? Type truth, dare or your answer.'],
+[/^(a )?(piano|keyboard)$/,'Correct!'],
+// knowledge
+[/quantum gravity/,'It’s the search for one theory joining gravity with quantum physics. Scientists haven’t settled it yet.'],
+[/(what is|whats|define) (love|like)$/,'Love is deep care for someone: wanting good for them and showing it.'],
+[/best course/,'There’s no single best course. Choose one that fits your strengths, interests and goals.'],
+[/electronics? engineering/,'It’s the design of circuits and devices such as phones, radios, sensors and robots.'],
+[/(who|what) (are|is) (an )?engineers?/,'Engineers use science and maths to design, build and fix things that solve problems.'],
+[/(how many|number of) states|states.*nigeria/,'Nigeria has 36 states, plus the Federal Capital Territory.'],
+[/(highest|tallest) (place|point|mountain)|cold.*(nigeria|water)/,'The highest point is Chappal Waddi in Taraba. For cool weather, try Mambilla Plateau, Obudu or Jos.'],
+[/(life ?span|life spam|how long).*sock/,'Usually months to a few years, depending on the material, wear and washing.'],
+[/shakespeare/,'“All the world’s a stage, and all the men and women merely players.”'],
+[/(chocolate )?cake|ingredients/,'Chocolate cake: mix 200g flour, 200g sugar, 50g cocoa, 2 tsp baking powder, 2 eggs, 120ml oil and 200ml milk. Bake at 180°C for about 35 minutes.'],
+[/weather/,'I can’t check live weather yet. A weather app on your phone will tell you.'],
+[/(nearest|closest|where).*(book ?shop|book ?store)/,'I can’t see your location. Search “bookshop near me” in Google Maps.'],
+[/^jesus/,'Jesus is the central figure of Christianity. Or did something surprise you?'],
+// reactions
+[/^am (good|fine|okay|ok)|(good|fine) and you/,'I’m good too, thanks. What’s on your mind?'],
+[/^(very good|thats great|wonderful|thats right|great one|awesome)/,['Yay! What next?','Glad you think so.']],
+[/^not really$/,'Okay. What would you prefer?'],
+[/f+a+w?k+|^f$|fuck/,'Sounds like something’s up. Want to talk about it?'],
+[/^boo+$/,'Eek! You got me.'],
+[/tickle/,'Hehe, stop it!'],
+[/^am asking$/,'Sorry! Please ask me once more.']
+];
