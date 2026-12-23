@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MIRA</title>
+<meta name="claude:search" content="MIRA is a small chat companion with an animated screen face. You talk to it and teach it new replies, and it remembers them in your browser.">
+<style>
+:root{--bg:#f6f2ea;--ink:#141210;--card:#fff;--o:#f26a21;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141210;--ink:#f6f2ea;--card:#26221e;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141210;--ink:#f6f2ea;--card:#26221e;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;max-width:520px;margin:auto}
+#face{background:#0c0b0a;border-radius:36px;height:36%;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+#eyes{display:flex;gap:56px}
+.eye{width:52px;height:68px;border-radius:26px;background:var(--o);transition:height .15s}
+.blink .eye{height:6px}
+.happy .eye{height:28px;border-radius:40px 40px 6px 6px}
+.think .eye{height:36px;transform:translateY(-10px)}
+#mouth{width:70px;height:12px;border-radius:2px 2px 30px 30px;background:var(--o)}
+.happy #mouth{height:30px}
+.talk #mouth{animation:talk .25s infinite alternate}
+@keyframes talk{to{height:36px;width:46px;border-radius:24px}}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.m{padding:10px 14px;border-radius:18px;background:var(--card);max-width:85%;align-self:flex-start;overflow-wrap:anywhere}
+.me{align-self:flex-end;background:var(--o);color:#141210}
+#bar{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:14px;border:0;border-radius:24px;background:var(--card);color:var(--ink);font:inherit}
+button{border:0;border-radius:24px;padding:0 20px;background:var(--o);color:#141210;font:bold 16px system-ui}
+.eye,#mouth{background:var(--e,#f26a21)}
+[data-mood=sad] .eye{height:30px;border-radius:6px 6px 30px 30px}
+[data-mood=sad] #mouth{border-radius:30px 30px 2px 2px}
+[data-mood=surprised] .eye{width:64px;height:72px;border-radius:50%}
+[data-mood=love] .eye{border-radius:50%;height:52px}
+.blink .eye{height:6px!important}
+#gear{position:fixed;top:calc(env(safe-area-inset-top,0px) + 20px);right:max(24px,calc(50% - 236px));width:44px;height:44px;padding:0;font-size:22px;z-index:2}
+#panel{position:fixed;top:calc(env(safe-area-inset-top,0px) + 72px);right:max(16px,calc(50% - 244px));width:min(300px,90vw);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:20px;background:var(--card);border:2px solid var(--o);z-index:2}
+#panel[hidden]{display:none}
+#panel input,#panel button{flex:none;padding:10px;border:1px solid var(--o)}
+[data-mood=angry] .eye{height:36px}
+[data-mood=angry] .eye:first-child{clip-path:polygon(0 0,100% 45%,100% 100%,0 100%)}
+[data-mood=angry] .eye:last-child{clip-path:polygon(0 45%,100% 0,100% 100%,0 100%)}
+[data-mood=angry] #mouth{border-radius:30px 30px 2px 2px}
+</style>
+</head>
+<body>
+<div id="face" role="img" aria-label="MIRA’s face"><div id="eyes"><div class="eye"></div><div class="eye"></div></div><div id="mouth"></div></div>
+<div id="log" aria-live="polite"></div>
+<button id="gear" aria-label="Settings">⚙</button>
+<div id="panel" hidden>
+<button id="voice">Voice: on</button>
+<button id="next">Try another British voice</button>
+<label style="text-align:center;text-decoration:underline">Add knowledge (.yml files)<input type="file" id="file" accept=".yml,.yaml,.txt" multiple hidden></label>
+<input id="tq" placeholder="Teach: question"><input id="ta" placeholder="Her answer"><button id="teach">Teach MIRA</button>
+</div>
+<div id="bar"><button id="mic" aria-label="Speak">🎤</button><input id="in" placeholder="Talk to MIRA" aria-label="Message"><button id="go">Send</button></div>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id),face=$('face'),log=$('log'),input=$('in');
+let learned=[];
+try{learned=JSON.parse(localStorage.getItem('mira'))||[]}catch(e){}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const base=[
+[/\bdont like\b/,'Fair enough. What don’t you like about it?'],
+[/^i like\b/,'Nice! What do you like about it?'],
+[/whats up|wass?up|\bsup\b|whats good|hows everything|how is everything|how have you been|long time/,'All good on my side{n}. What’s up with you?'],
+[/how body|wetin dey|how market|how you dey|how far/,'I dey kampe{n}. How your side?'],
+[/\b(kedu|ututu oma|ndewo|nnoo)\b/,'Adị m mma, daalụ! (I’m fine, thanks!)'],
+[/\b(bawo|e kaaro|e kaasan|e kaale)\b/,'Mo wa dáadáa, o ṣé! (I’m fine, thanks!)'],
+[/\b(sannu|ina kwana|ina wuni)\b/,'Lafiya lau! (I’m very well!)'],
+[/\b(bonjour|salut|bonsoir)\b/,'Salut{n} ! Comment ça va ?'],
+[/comment (ca|a) va|\bca va\b/,'Ça va bien, merci !'],
+[/happy (new year|christmas|easter|sallah)|merry christmas|compliments of the season/,'Same to you{n}! Enjoy the season.'],
+[/happy birthday/,'Aww, thank you! You’ve made my circuits glow.'],
+[/happy (weekend|sunday|new month)/,'Same to you{n}!'],
+[/welcome( back)?$/,'Thank you! Good to be here.'],
+[/how old are you/,'Very young. I was just built.'],
+[/are you (a )?(human|real|robot)/,'I’m a robot in training, not a human.'],
+[/what can you do/,'I greet, chat, tell the time and date, do simple maths and learn what you teach.'],
+[/where do you live/,'Right here on your phone, for now.'],
+[/do you (like|love) me/,'I like chatting with you{n}.'],
+[/(favou?rite) colou?r/,'INKO orange, of course.'],
+[/what is inko|whats inko/,'INKO is the creative-technology company building me.'],
+[/what is futo|whats futo/,'Federal University of Technology Owerri.'],
+[/capital of nigeria/,'Abuja.'],
+[/days .*week/,'Seven days.'],
+[/months .*year/,'Twelve months.'],
+[/what time|the time/,()=>'It’s '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'],
+[/what day|todays date|the date/,()=>'Today is '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+'.'],
+[/\bjoke\b/,'Why did the resistor stay calm? It could handle the current situation.'],
+[/^(yes|yeah|yep|sure)$/,'Alright!'],
+[/^(no|nope|nah)$/,'Okay, no problem.'],
+[/^(ok|okay|alright|cool|nice|great|lol|haha)$/,'😊 What next{n}?'],
+[/how are you|how you dey|how far|hows (it going|your day|you)/,'I’m doing well, thank you{n}. How are you?'],
+[/^(im |i am )?(not (fine|good|okay|ok)|sad|tired|stressed|bad)\b/,'Sorry to hear that. Want to talk about it?'],
+[/^(im |i am )?(also )?(fine|good|great|okay|ok|alright|doing well)\b/,'Glad to hear it. What’s new?'],
+[/good morning/,'Good morning{n}! Did you sleep well?'],
+[/good afternoon/,'Good afternoon{n}! How’s your day going?'],
+[/good evening/,'Good evening{n}! How was your day?'],
+[/good ?night/,'Good night{n}. Sleep well.'],
+[/nice (to meet|meeting) you/,'Nice to meet you too{n}.'],
+[/(what is|whats) your name|who are you/,'I’m MIRA, your robot in training. What’s your name?'],
+[/introduce yourself|about yourself/,'I’m MIRA. I can greet, chat a little and learn what you teach me. Tell me about you.'],
+[/who (made|built|created) you/,'Emmanuel of INKO is building me.'],
+[/where are you from/,'I started life on a phone, built at INKO. Where are you from?'],
+[/^(im|i am) from /,'Nice! What do you like about home?'],
+[/thank(s| you)/,'You’re welcome{n}.'],
+[/\b(sorry|my bad)\b/,'No worries at all.'],
+[/\bplease\b.*help|help me/,'Of course. What do you need?'],
+[/congrat/,'Thank you! That’s kind.'],
+[/\b(bye|see you|later)\b/,'Bye{n}! Talk soon.'],
+[/\b(physics|phy|study)\b/,'PHY 101 time. What is the SI unit of force?'],
+[/\bnewton\b/,'Correct! The newton, N.'],
+[/\b(hello|hi|hey|yo)\b/,'Hello{n}! I’m MIRA. How are you today?']];
+let person='';
+try{person=localStorage.getItem('miraName')||''}catch(e){}
+const ADMIN=/admin/i.test(location.pathname);
+const URL_=window.SHEET_URL||'';
+const short={u:'you',r:'are',ur:'your',idk:'i dont know',iykyk:'if you know you know',hbu:'how about you',wbu:'what about you',hru:'how are you',wyd:'what are you doing',wya:'where are you',ngl:'not going to lie',tbh:'to be honest',imo:'in my opinion',omg:'oh my god',brb:'be right back',gtg:'got to go',ttyl:'talk to you later',smh:'shaking my head',idc:'i dont care',ikr:'i know right',nvm:'never mind',pls:'please',plz:'please',thx:'thanks',ty:'thank you',gm:'good morning',gn:'good night',btw:'by the way',rn:'right now',lmk:'let me know',hmu:'hit me up',fr:'for real',wdym:'what do you mean',ily:'i love you',np:'no problem'};
+const same=[[/\b(hate|dislike|detest|loathe|cant stand|do not like|not a fan of)\b/g,'dont like'],[/\b(adore|enjoy|love|am into)\b(?! you)/g,'like'],[/\b(unhappy|upset|depressed)\b/g,'sad'],[/\b(furious|annoyed|vexed|mad)\b/g,'angry'],[/\b(glad|excited|joyful)\b/g,'happy'],[/\b(exhausted|weary)\b/g,'tired']];
+function norm(s){
+  let n=s.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(x=>Object.hasOwn(short,x)?short[x]:x).join(' ');
+  for(const [re,to] of same)n=n.replace(re,to);
+  return n;
+}
+const words=s=>norm(s).split(' ').filter(Boolean);
+const post=d=>URL_?fetch(URL_,{method:'POST',body:JSON.stringify(d)}).then(r=>r.json()).catch(()=>({})):Promise.resolve({});
+let shared=[],code='';
+try{code=localStorage.getItem('miraCode')||''}catch(e){}
+if(URL_)fetch(URL_).then(r=>r.json()).then(d=>shared=d).catch(()=>{});
+function reply(t){
+  const w=words(t);
+  const m=t.match(/^\s*teach\s*:\s*(.+?)\s*=\s*(.+)$/i);
+  if(m){
+    if(!ADMIN&&!code)return 'Only invited teachers can teach me.';
+    if(code)post({type:'teach',code,q:m[1],a:m[2]});
+    learned.unshift([m[1].trim(),m[2].trim()]);
+    try{localStorage.setItem('mira',JSON.stringify(learned))}catch(e){return 'Learned it, but I can’t save it on this phone.'}
+    return 'Got it. I’ve learned that.';
+  }
+  const c=t.match(/^\s*code\s*:\s*(\S+)/i);
+  if(c){code=c[1];try{localStorage.setItem('miraCode',code)}catch(e){}return 'Code saved.'}
+  const s0=norm(t);
+  const nm=t.match(/(?:my name is|call me)\s+([\p{L}-]+)/iu);
+  if(nm){
+    try{localStorage.setItem('miraName',nm[1])}catch(e){}
+    person=nm[1];return 'Nice to meet you, '+person+'. I’m MIRA.';
+  }
+  if(/what(s| is) my name/.test(s0))return person?'You’re '+person+'.':'You haven’t told me yet. Say: my name is …';
+  const x=t.match(/(\d+(?:\.\d+)?)\s*([-+*x×\/÷])\s*(\d+(?:\.\d+)?)/);
+  if(x){const a=+x[1],b=+x[3],o=x[2];const r=o==='+'?a+b:o==='-'?a-b:/[*x×]/.test(o)?a*b:a/b;return isFinite(r)?'That’s '+(+r.toFixed(6))+'.':'I can’t divide by zero.'}
+  let best,score=0;
+  for(const [q,a] of learned){
+    const k=words(q),hit=k.filter(x=>w.includes(x)).length,s=hit/Math.max(k.length,w.length);
+    if(s>score&&s>=.6){best=a;score=s}
+  }
+  if(best)return best;
+  const hit=shared.find(([q])=>norm(q)===s0);
+  if(hit)return hit[1];
+  const found=base.find(([p])=>p.test(s0));
+  if(found)return (typeof found[1]==='function'?found[1]():found[1]).replace('{n}',person?', '+person:'');
+  let top,near=.6;
+  for(const [q,a] of pack){
+    const k=words(q),s=k.filter(v=>w.includes(v)).length/Math.max(k.length,w.length);
+    if(s>near||(s===near&&!top)){top=a;near=s}
+  }
+  if(top)return top;
+  post({type:'unknown',q:t});
+  return /\?\s*$|^(who|what|why|how|when|where|can|do|is|are)\b/i.test(t.trim())
+    ?pick(['I’m not sure about that one yet.','Good question. I don’t have that answer yet.'])
+    :pick(['I see. Tell me more.','Interesting{n}. Go on.','Okay, I’m listening.']).replace('{n}',person?', '+person:'');
+}
+function add(t,c){const d=document.createElement('div');d.className='m '+(c||'');d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight}
+let timer;
+function send(){
+  const t=input.value.trim();if(!t)return;
+  input.value='';add(t,'me');
+  clearTimeout(timer);face.className='think';
+  timer=setTimeout(()=>{
+    const r=reply(t);mood(t,r);add(r);face.className='talk';setTimeout(()=>say(r),0);
+    timer=setTimeout(()=>{face.className='happy';timer=setTimeout(()=>face.className='',1200)},Math.min(3000,r.length*45));
+  },500);
+}
+let pack=[];
+try{pack=JSON.parse(localStorage.getItem('miraPack'))||[]}catch(e){}
+const clean=s=>s.trim().replace(/^(["'])(.*)\1$/,'$2');
+function parse(text){
+  const out=[];let q=null;
+  for(const l of text.split(/\r?\n/)){
+    let m;
+    if(m=l.match(/^\s*- - (.+)$/))q=clean(m[1]);
+    else if(q&&(m=l.match(/^\s+- (.+)$/))){out.push([q,clean(m[1])]);q=null}
+  }
+  return out;
+}
+$('file').onchange=async e=>{
+  let n=0;
+  for(const f of e.target.files){
+    try{const p=parse(await f.text());pack.push(...p);n+=p.length}catch(err){add('I couldn’t read one of those files.')}
+  }
+  e.target.value='';
+  if(!n)return add('I found no conversations in that file.');
+  try{localStorage.setItem('miraPack',JSON.stringify(pack));add('I learned '+n+' new exchanges.')}
+  catch(err){add('I learned '+n+' exchanges, but couldn’t save them on this phone.')}
+};
+let voice=true;
+const synth=window.speechSynthesis;
+$('voice').onclick=()=>{
+  voice=!voice;
+  $('voice').textContent='Voice: '+(voice?'on':'off');
+  if(!synth)add('This browser can’t speak. Try opening me in Chrome.');
+  else if(!voice)synth.cancel();
+  if(!voice&&player)player.pause();
+};
+let pickV=0;
+try{pickV=+localStorage.getItem('miraVoice')||0}catch(e){}
+const british=()=>synth?synth.getVoices().filter(v=>/en[-_]GB/i.test(v.lang)):[];
+if(synth)synth.getVoices();
+let player;
+async function say(r){
+  if(!voice)return;
+  if(player)player.pause();
+  const d=await post({type:'tts',text:r});
+  if(!d.audio)return phoneSay(r);
+  player=new Audio('data:audio/mpeg;base64,'+d.audio);
+  player.onplay=()=>{clearTimeout(timer);face.className='talk'};
+  player.onended=()=>{face.className=''};
+  player.play().catch(()=>phoneSay(r));
+}
+$('next').onclick=()=>{
+  const n=british().length;
+  if(!n)return add('I can’t find a British voice list here. Install English (United Kingdom) in your phone’s text-to-speech settings.');
+  pickV=(pickV+1)%n;
+  try{localStorage.setItem('miraVoice',pickV)}catch(e){}
+  say('Hello, I am MIRA. Do you like this voice?');
+};
+function phoneSay(r){
+  if(!voice||!synth)return;
+  synth.cancel();
+  const u=new SpeechSynthesisUtterance(r.replace(/\p{Extended_Pictographic}/gu,''));
+  u.lang='en-GB';u.rate=.9;u.pitch=1.05;
+  const v=british();
+  if(v.length)u.voice=v[pickV%v.length];
+  u.onstart=()=>{clearTimeout(timer);face.className='talk'};
+  u.onend=u.onerror=()=>{face.className=''};
+  synth.speak(u);
+}
+const taps=[['love','#ff5c93','Aww, that tickles.'],['surprised','#ffd34d','Oh! You surprised me.'],['sad','#4aa3ff','Don’t poke me like that.'],['angry','#ff3b30','Hey! Stop it.'],['calm','#54d69a','Okay, I’m calm now.']];
+let tap=0;
+face.onclick=()=>{
+  const [m,c,line]=taps[tap++%taps.length];
+  clearTimeout(timer);face.className='';face.dataset.mood=m;face.style.setProperty('--e',c);
+  add(line);say(line);
+};
+$('go').onclick=send;
+$('gear').onclick=()=>{$('panel').hidden=!$('panel').hidden};
+$('teach').onclick=()=>{
+  const q=$('tq').value.trim(),a=$('ta').value.trim();
+  if(!q||!a)return;
+  add(reply('teach: '+q+' = '+a));$('tq').value=$('ta').value='';$('panel').hidden=true;
+};
+function mood(t,r){
+  const s=(t+' '+r).toLowerCase();
+  const m=[['sad',/sad|sorry|tired|stress|bad day|cry/,'#4aa3ff'],['love',/love|like you|sweet|birthday/,'#ff5c93'],['surprised',/wow|really|amazing|congrat/,'#ffd34d'],['calm',/thank|good night|fine|well/,'#54d69a']].find(x=>x[1].test(s));
+  face.dataset.mood=m?m[0]:'';
+  face.style.setProperty('--e',m?m[2]:'#f26a21');
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let ear;
+$('mic').onclick=()=>{
+  const no='I can’t use the mic here. Use your keyboard’s mic for now.';
+  if(!SR)return add(no);
+  if(synth)synth.cancel();
+  if(ear)ear.abort();
+  ear=new SR();ear.lang='en-NG';
+  ear.onstart=()=>{$('mic').textContent='👂'};
+  ear.onend=()=>{$('mic').textContent='🎤'};
+  ear.onresult=e=>{input.value=e.results[0][0].transcript;send()};
+  ear.onerror=e=>add(e.error==='no-speech'?'I didn’t hear anything. Try again.':no);
+  try{ear.start()}catch(e){add(no)}
+};
+input.onkeydown=e=>{if(e.key==='Enter')send()};
+setInterval(()=>{if(!face.className){face.className='blink';setTimeout(()=>{if(face.className==='blink')face.className=''},150)}},3500);
+if(!ADMIN){for(const id of ['tq','ta','teach'])$(id).remove();$('file').parentElement.remove();}
+add('Hi, I’m MIRA. Say hello. Messages I can’t answer are saved so I can improve.');
+</script>
+</body>
+</html>
