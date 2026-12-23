@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MIRA</title>
+<meta property="og:title" content="MIRA by inko">
+<meta property="og:description" content="Chat with MIRA, a robot in training.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mira-inko.vercel.app/">
+<meta property="og:image" content="https://mira-inko.vercel.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="MIRA is a small chat companion with an animated screen face. You talk to it and teach it new replies, and it remembers them in your browser.">
 <style>
 :root{--bg:#f6f2ea;--ink:#141210;--card:#fff;--o:#f26a21;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -218,10 +226,14 @@ try{pickV=+localStorage.getItem('miraVoice')||0}catch(e){}
 const british=()=>synth?synth.getVoices().filter(v=>/en[-_]GB/i.test(v.lang)):[];
 if(synth)synth.getVoices();
 let player;
+const heard=new Map();
 async function say(r){
   if(!voice)return;
   if(player)player.pause();
-  const d=await post({type:'tts',text:r});
+  const ticket=say.n=(say.n||0)+1;
+  const d=heard.get(r)||await post({type:'tts',text:r});
+  if(d.audio)heard.set(r,d);
+  if(ticket!==say.n||!voice)return;
   if(!d.audio)return phoneSay(r);
   player=new Audio('data:audio/mpeg;base64,'+d.audio);
   player.onplay=()=>{clearTimeout(timer);face.className='talk'};
