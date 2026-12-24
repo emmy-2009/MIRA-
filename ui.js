@@ -52,7 +52,13 @@ const plus=el('button',ic.plus,'rd'),mic=$('mic'),wave=el('button',ic.wave,'rd')
 mic.className=go.className='rd';mic.innerHTML=ic.mic;go.innerHTML=ic.send;plus.ariaLabel='New chat';wave.ariaLabel='Voice conversation';
 bar.prepend(plus);bar.append(mic,wave,go);
 const nav=el('nav');document.body.append(nav);
-scroll.onscroll=()=>{const y=scroll.scrollTop,h=hero.offsetHeight||1;hero.style.opacity=hello.style.opacity=Math.max(0,1-y/(h*.7));head.style.display=y>h*.8?'flex':'none'};
+scroll.onscroll=()=>{
+  const stay=voice,y=scroll.scrollTop,h=hero.offsetHeight||1;
+  hero.style.cssText=stay?'position:sticky;top:0;z-index:3;background:var(--bg);padding-bottom:6px':'opacity:'+Math.max(0,1-y/(h*.7));
+  face.style.height=stay?'30vh':'';
+  hello.style.opacity=stay?1:hero.style.opacity;
+  head.style.display=!stay&&y>h*.8?'flex':'none';
+};
 // chats
 let chats=get('miraChats',[]),cur;
 const save=()=>put('miraChats',chats.slice(-30));
@@ -125,7 +131,7 @@ function settings(){
 gear.onclick=head.children[2].onclick=()=>{modal.hidden=true;settings();panel.hidden=false};head.children[2].innerHTML=ic.gear;
 // speaker
 const oldVoice=$('voice').onclick;
-function paint(){spk.innerHTML=head.children[0].innerHTML=voice?ic.spk:ic.off;face.classList.toggle('muted',!voice)}
+function paint(){spk.innerHTML=head.children[0].innerHTML=voice?ic.spk:ic.off;face.classList.toggle('muted',!voice);scroll.onscroll()}
 function mute(){oldVoice();paint()}
 spk.onclick=head.children[0].onclick=mute;paint();
 new MutationObserver(()=>{if(!voice&&!face.classList.contains('muted'))face.classList.add('muted')}).observe(face,{attributes:true,attributeFilter:['class']});
