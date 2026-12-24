@@ -185,3 +185,59 @@ function list(name,search){
 ].forEach(([n,i,f])=>{const b=el('button','<span>'+i+'</span>'+n);b.onclick=f;nav.append(b)});
 chats.length?open(chats[chats.length-1]):fresh();
 })();
+
+// ---- face: emotions, eye movement and lip sync ----
+(()=>{
+const css=document.createElement('style');css.textContent=`
+.eye,#mouth{transition:height .12s,width .12s,border-radius .2s,rotate .2s,translate .2s,background .3s}#eyes{transition:translate .35s}
+.lips #mouth{animation:none!important;transition:none}
+#face[data-mood=happy] .eye{height:8vh;border-radius:50% 50% 14% 14%}
+#face[data-mood=sad] .eye{height:9vh;translate:0 8px;border-radius:30% 30% 50% 50%}#face[data-mood=sad] .eye:first-child{rotate:-14deg}#face[data-mood=sad] .eye:last-child{rotate:14deg}
+#face[data-mood=angry] .eye{height:6vh;border-radius:14px 14px 50% 50%}#face[data-mood=angry] .eye:first-child{rotate:18deg}#face[data-mood=angry] .eye:last-child{rotate:-18deg}
+#face[data-mood=surprised] .eye{height:15vh;width:22%}#face[data-mood=surprised]:not(.lips) #mouth{width:16%;height:8vh;border-radius:50%}
+#face[data-mood=love] .eye{height:11vh;border-radius:50% 50% 50% 50%/35% 35% 65% 65%;animation:beat .8s infinite alternate}@keyframes beat{to{scale:1.1}}
+#face[data-mood=confused] .eye:first-child{height:14vh}#face[data-mood=confused] .eye:last-child{height:6vh;translate:0 -8px}#face[data-mood=confused] #mouth{rotate:-7deg;height:2vh;border-radius:12px}
+#face[data-mood=sleepy] .eye{height:3.5vh;border-radius:4px 4px 30px 30px}
+#face[data-mood=wink] .eye:last-child{height:2.4vh;border-radius:20px}
+#face.blink .eye{height:2vh;border-radius:20px}`;
+document.head.append(css);
+const colour={happy:'#dd3f02',sad:'#4aa3ff',angry:'#ff2d20',surprised:'#ffc531',love:'#ff4f8b',confused:'#a77bff',sleepy:'#8a8f98',wink:'#2fbf7a'};
+const rules=[['love',/\b(love|marry|beautiful|cute|sweet|birthday)\b/],['angry',/angry|hate|stupid|fuck|stop it|annoy/],['sad',/sad|sorry|cry|lonely|hurt|tired|stress|bad day/],['surprised',/wow|really|amazing|boo|surpris|omg/],['sleepy',/sleep|good ?night|bored|boring/],['wink',/joke|riddle|truth|dare|game|haha|lol/],['confused',/not sure|don.t know|don.t have|confus|say that again/],['happy',/hello|\bhi\b|great|thank|good|nice|correct|yay|welcome|glad/]];
+let calm;
+function feel(m){
+  face.dataset.mood=m;face.style.setProperty('--e',colour[m]||'#dd3f02');
+  clearTimeout(calm);if(m)calm=setTimeout(()=>feel(''),9000);
+}
+window.mood=(t,r)=>{
+  const hit=s=>rules.find(([,p])=>p.test(s.toLowerCase()));
+  const found=hit(t)||hit(r);feel(found?found[0]:'');
+};
+// eyes look around
+setInterval(()=>{
+  const x=face.classList.contains('think')?12:Math.round(Math.random()*24-12);
+  $('eyes').style.translate=Math.random()<.4?'0 0':x+'px '+Math.round(Math.random()*8-4)+'px';
+},1800);
+// lip sync: measure loudness of her voice, then follow playback time
+const Ctx=window.AudioContext||window.webkitAudioContext;
+let ctx,seen,levels;
+async function measure(src){
+  levels=null;
+  try{
+    ctx=ctx||new Ctx();
+    const bytes=Uint8Array.from(atob(src.split(',')[1]),c=>c.charCodeAt(0));
+    const buf=await ctx.decodeAudioData(bytes.buffer),d=buf.getChannelData(0),step=Math.floor(buf.sampleRate/30),out=[];
+    for(let i=0;i<d.length;i+=step){let s=0,n=Math.min(step,d.length-i);for(let j=0;j<n;j++)s+=d[i+j]**2;out.push(Math.sqrt(s/n))}
+    const top=Math.max(...out)||1;if(src===seen)levels=out.map(v=>v/top);
+  }catch(e){}
+}
+const mouth=$('mouth');
+(function frame(){
+  if(player&&player.src!==seen){seen=player.src;measure(seen)}
+  let v=null;
+  if(player&&!player.paused&&!player.ended&&levels)v=levels[Math.floor(player.currentTime*30)]||0;
+  else if(synth&&synth.speaking&&voice)v=Math.abs(Math.sin(Date.now()/90))*(.4+.6*Math.abs(Math.sin(Date.now()/370)));
+  if(v!==null){face.classList.add('lips');mouth.style.height=(1+v*8)+'vh';mouth.style.width=(34-v*10)+'%';mouth.style.borderRadius=v>.35?'45%':'0 0 26px 26px'}
+  else if(face.classList.contains('lips')){face.classList.remove('lips');mouth.style.cssText=''}
+  requestAnimationFrame(frame);
+})();
+})();
