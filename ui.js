@@ -116,6 +116,16 @@ let dark=get('miraDark',matchMedia('(prefers-color-scheme: dark)').matches);
 const theme=()=>root.dataset.theme=dark?'dark':'light';theme();
 const extra=[...panel.children].filter(x=>!['voice','next'].includes(x.id));
 panel.className='sheet';
+function support(){
+  show('❤ Support us');
+  const url=window.SUPPORT_URL||'';
+  modal.append(el('p','MIRA is built by INKO. Your support helps her grow.'));
+  if(/^https:\/\//.test(url))item('💳 Support with money',()=>window.open(url,'_blank','noopener'));
+  else modal.append(el('p','Money support is coming soon.'));
+  modal.append(el('p','<b>Follow us</b>'));
+  [['X','https://x.com/INKO_Co'],['Instagram','https://instagram.com/inko.co'],['TikTok','https://tiktok.com/@officialinko.co'],['Telegram','https://t.me/INKOco']]
+    .forEach(([n,u])=>item(n,()=>window.open(u,'_blank','noopener')));
+}
 function settings(){
   panel.innerHTML='';panel.append(el('h2','SETTING'));
   const sw=(label,on,fn)=>{const r=el('div','<span>'+label+'</span>','row'),s=el('button','','sw'+(on?' on':''));s.ariaLabel=label;s.onclick=()=>{fn();settings()};r.append(s);panel.append(r)};
@@ -126,6 +136,7 @@ function settings(){
   item('Share',async()=>{const text=cur.msgs.filter(m=>m[0]!=='img').map(([k,t])=>(k?'Me: ':'MIRA: ')+t).join('\n');try{navigator.share?await navigator.share({text}):await navigator.clipboard.writeText(text)}catch(e){}},panel);
   item('Rename',()=>{const n=prompt('Chat name',cur.name);if(n){cur.name=n;title();save()}},panel);
   item('Delete',()=>{if(confirm('Delete this chat?')){chats=chats.filter(c=>c!==cur);panel.hidden=true;fresh()}},panel).style.color='var(--o)';
+  item('❤ Support us',support,panel);
   panel.append(...extra);item('Close',()=>panel.hidden=true,panel);
 }
 gear.onclick=head.children[2].onclick=()=>{modal.hidden=true;settings();panel.hidden=false};head.children[2].innerHTML=ic.gear;
@@ -165,10 +176,18 @@ mic.onclick=()=>{live=false;wave.classList.remove('on');hush();if(ear){ear.abort
 wave.onclick=()=>{live=!live;wave.classList.toggle('on',live);if(live){if(!voice)mute();hear()}else{hush();if(ear)ear.abort()}};
 const react=face.onclick;face.onclick=()=>speaking()?hush():react();
 const pic=el('input');pic.type='file';pic.accept='image/*';pic.hidden=true;document.body.append(pic);
-plus.onclick=()=>pic.click();plus.ariaLabel='Add a picture';
+const MAX=2,today=()=>new Date().toDateString();
+const used=()=>{const u=get('miraPics',{});return u.d===today()?u.n:0};
+plus.onclick=()=>{
+  show('Add a picture');
+  const left=ADMIN?Infinity:Math.max(0,MAX-used());
+  modal.append(el('p',ADMIN?'Admin: no daily limit.':'You can send '+MAX+' pictures a day. Left today: '+left+'.'+(left?'':' Come back tomorrow.')));
+  if(left){const b=el('button','Choose picture','btn');b.onclick=()=>{modal.hidden=true;pic.click()};modal.append(b)}
+};plus.ariaLabel='Add a picture';
 pic.onchange=()=>{
   const f=pic.files[0];if(!f)return;const im=new Image();
   im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),cv=el('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    if(!ADMIN){if(used()>=MAX)return add('You’ve used today’s '+MAX+' pictures.');put('miraPics',{d:today(),n:used()+1})}
     add(cv.toDataURL('image/jpeg',.7),'img');URL.revokeObjectURL(im.src);add('I’ve added your picture, but I can’t see what’s in it yet.')};
   im.src=URL.createObjectURL(f);pic.value='';
 };
@@ -181,7 +200,7 @@ function list(name,search){
 }
 [['Chat',ic.chat,()=>{modal.hidden=panel.hidden=true;scroll.scrollTop=scroll.scrollHeight}],
 ['History',ic.hist,()=>list('History')],['Search',ic.find,()=>list('Search',true)],
-['Menu',ic.menu,()=>{show('Menu');item('New chat',()=>{modal.hidden=true;fresh()});item('About MIRA',()=>{modal.hidden=true;add('I’m MIRA, a study helper in training, made by INKO.')});item('Visit INKO',()=>location.href='https://inko-co.pages.dev')}]
+['Menu',ic.menu,()=>{show('Menu');item('New chat',()=>{modal.hidden=true;fresh()});item('About MIRA',()=>{modal.hidden=true;add('I’m MIRA, a study helper in training, made by INKO.')});item('❤ Support us',support);item('Visit INKO',()=>location.href='https://inko-co.pages.dev')}]
 ].forEach(([n,i,f])=>{const b=el('button','<span>'+i+'</span>'+n);b.onclick=f;nav.append(b)});
 chats.length?open(chats[chats.length-1]):fresh();
 })();
