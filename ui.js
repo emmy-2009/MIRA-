@@ -182,13 +182,17 @@ plus.onclick=()=>{
   show('Add a picture');
   const left=ADMIN?Infinity:Math.max(0,MAX-used());
   modal.append(el('p',ADMIN?'Admin: no daily limit.':'You can send '+MAX+' pictures a day. Left today: '+left+'.'+(left?'':' Come back tomorrow.')));
+  modal.append(el('p','Pictures are sent to Google to be read. Don’t send private ones. Type a question first if you have one.'));
   if(left){const b=el('button','Choose picture','btn');b.onclick=()=>{modal.hidden=true;pic.click()};modal.append(b)}
 };plus.ariaLabel='Add a picture';
 pic.onchange=()=>{
   const f=pic.files[0];if(!f)return;const im=new Image();
   im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),cv=el('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
     if(!ADMIN){if(used()>=MAX)return add('You’ve used today’s '+MAX+' pictures.');put('miraPics',{d:today(),n:used()+1})}
-    add(cv.toDataURL('image/jpeg',.7),'img');URL.revokeObjectURL(im.src);add('I’ve added your picture, but I can’t see what’s in it yet.')};
+    const data=cv.toDataURL('image/jpeg',.7),q=input.value.trim();input.value='';
+    add(data,'img');if(q)add(q,'me');URL.revokeObjectURL(im.src);face.className='think';
+    post({type:'vision',image:data,q}).then(d=>{face.className='';const t=d.text||'I couldn’t reach my picture reader.';mood(q,t);add(t);say(t)});
+  };
   im.src=URL.createObjectURL(f);pic.value='';
 };
 // tabs
