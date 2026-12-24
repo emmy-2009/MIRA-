@@ -65,6 +65,7 @@ button{border:0;border-radius:24px;padding:0 20px;background:var(--o);color:#141
 <div id="bar"><button id="mic" aria-label="Speak">🎤</button><input id="in" placeholder="Talk to MIRA" aria-label="Message"><button id="go">Send</button></div>
 <script src="config.js"></script>
 <script src="kb.js"></script>
+<script src="physics.js"></script>
 <script>
 const $=id=>document.getElementById(id),face=$('face'),log=$('log'),input=$('in');
 let learned=[];
@@ -157,7 +158,7 @@ function reply(t){
   }
   if(/what(s| is) my name/.test(s0))return person?'You’re '+person+'.':'You haven’t told me yet. Say: my name is …';
   const x=t.match(/(\d+(?:\.\d+)?)\s*([-+*x×\/÷])\s*(\d+(?:\.\d+)?)/);
-  if(x){const a=+x[1],b=+x[3],o=x[2];const r=o==='+'?a+b:o==='-'?a-b:/[*x×]/.test(o)?a*b:a/b;return isFinite(r)?'That’s '+(+r.toFixed(6))+'.':'I can’t divide by zero.'}
+  if(x&&!/=|\^|[0-9]t\b/.test(t)){const a=+x[1],b=+x[3],o=x[2];const r=o==='+'?a+b:o==='-'?a-b:/[*x×]/.test(o)?a*b:a/b;return isFinite(r)?'That’s '+(+r.toFixed(6))+'.':'I can’t divide by zero.'}
   let best,score=0;
   for(const [q,a] of learned){
     const k=words(q),hit=k.filter(x=>w.includes(x)).length,s=hit/Math.max(k.length,w.length);
@@ -192,7 +193,8 @@ function send(){
   input.value='';add(t,'me');
   clearTimeout(timer);face.className='think';
   timer=setTimeout(()=>{
-    const r=reply(t);mood(t,r);add(r);face.className='talk';setTimeout(()=>say(r),0);
+    let r=reply(t);const fig=r.match(/ ?\[fig:(\w+)\]$/);if(fig)r=r.slice(0,fig.index);mood(t,r);add(r);
+    if(fig&&window.FIG){add('');log.lastChild.innerHTML=FIG[fig[1]];log.scrollTop=log.scrollHeight}face.className='talk';setTimeout(()=>say(r),0);
     timer=setTimeout(()=>{face.className='happy';timer=setTimeout(()=>face.className='',1200)},Math.min(3000,r.length*45));
   },500);
 }
@@ -303,5 +305,6 @@ setInterval(()=>{if(!face.className){face.className='blink';setTimeout(()=>{if(f
 if(!ADMIN){for(const id of ['tq','ta','teach'])$(id).remove();$('file').parentElement.remove();}
 add('Hi, I’m MIRA. Say hello. Messages I can’t answer are saved so I can improve.');
 </script>
+<script src="ui.js"></script>
 </body>
 </html>
