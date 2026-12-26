@@ -264,3 +264,31 @@ const mouth=$('mouth');
   requestAnimationFrame(frame);
 })();
 })();
+
+// ---- faster voice: fetch sentence by sentence, play as each arrives ----
+window.say=async function(r){
+  if(!voice)return;
+  if(player)player.pause();
+  if(synth)synth.cancel();
+  const ticket=say.n=(say.n||0)+1;
+  const [first,...rest]=r.split(/(?<=[.!?])\s+/),parts=[first.slice(0,200)];
+  for(const s of rest){
+    const last=parts.length-1;
+    if(last>0&&(parts[last]+' '+s).length<=190)parts[last]+=' '+s;else parts.push(s.slice(0,200));
+  }
+  const get=async t=>{const d=heard.get(t)||await post({type:'tts',text:t});if(d.audio)heard.set(t,d);return d};
+  const jobs=parts.map(get);
+  for(let i=0;i<parts.length;i++){
+    const d=await jobs[i];
+    if(ticket!==say.n||!voice)return;
+    if(!d.audio)return phoneSay(parts.slice(i).join(' '));
+    player=new Audio('data:audio/mpeg;base64,'+d.audio);
+    player.onplay=()=>{clearTimeout(timer);face.className='talk'};
+    const ok=await new Promise(done=>{
+      player.onended=player.onpause=()=>{face.className='';done(true)};
+      player.play().catch(()=>done(false));
+    });
+    if(ticket!==say.n)return;
+    if(!ok)return phoneSay(parts.slice(i).join(' '));
+  }
+};
